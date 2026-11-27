@@ -47,9 +47,9 @@ Options -MultiViews
   RewriteRule ^([a-z0-9-]+)$ $1.html [L,NC]
 
   # o que é só de trabalho não fica público, mesmo que a pasta inteira seja enviada
-  RewriteRule ^(_versoes|seo|\.git|\.impeccable|\.taste-skill)(/|$) - [R=404,L,NC]
+  RewriteRule ^(_versoes|seo|integracoes|\.git|\.impeccable|\.taste-skill)(/|$) - [R=404,L,NC]
   RewriteRule (^|/)\.(?!well-known/) - [R=404,L]
-  RewriteRule \.(md|py|sh|log|bak|psd|ai|fig)$ - [R=404,L,NC]
+  RewriteRule \.(md|gs|py|sh|log|bak|psd|ai|fig)$ - [R=404,L,NC]
 </IfModule>
 
 # ---------- tipos de arquivo ----------

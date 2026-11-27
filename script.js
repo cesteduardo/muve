@@ -829,13 +829,20 @@
     const ctl = new AbortController();
     const prazo = setTimeout(() => ctl.abort(), 15000);
     try {
+      // Google Apps Script (planilha) não responde à consulta prévia de CORS que o navegador faz antes de um
+      // POST em JSON. Como texto puro, o envio é "simples", não tem consulta prévia, e o script lê o mesmo JSON
+      const planilha = /^https:\/\/script\.google\.com\/macros\//.test(cfg.endpoint);
       const r = await fetch(cfg.endpoint, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: { 'Content-Type': planilha ? 'text/plain;charset=utf-8' : 'application/json' },
         body: JSON.stringify(dados),
         signal: ctl.signal,
       });
       if (!r.ok) throw new Error(`HTTP ${r.status}`);
+      // o Apps Script responde 200 até quando recusa; quem diz se gravou é o { ok } da resposta
+      let resposta = null;
+      try { resposta = JSON.parse(await r.text()); } catch { /* destino que não responde JSON: vale o status */ }
+      if (resposta && resposta.ok === false) throw new Error(resposta.erro || 'recusado');
       guarda.pôr(marca, String(Date.now()));
       // o lead só existe aqui, depois da resposta positiva
       evento('generate_lead', { id_envio: idEnvio });
