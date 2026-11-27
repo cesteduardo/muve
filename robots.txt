@@ -1,4 +1,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://{{PREENCHER_DOMINIO}}/sitemap.xml
+Sitemap: https://muvemarketing.com.br/sitemap.xml

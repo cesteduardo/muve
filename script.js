@@ -82,20 +82,43 @@
     delete el.dataset.original;
   };
 
+  /* ---------- rótulos: cada letra é uma tecla; depois de digitado, volta a ser texto corrido ---------- */
+  const digitar = (el) => {
+    const txt = el.textContent;
+    el.dataset.texto = txt;
+    el.setAttribute('aria-label', txt);
+    el.textContent = '';
+    [...txt].forEach((ch, k) => {
+      const s = document.createElement('span');
+      s.className = 'ch'; s.setAttribute('aria-hidden', 'true');
+      s.style.setProperty('--c', k);
+      s.textContent = ch;
+      el.appendChild(s);
+    });
+  };
+  const assentarRotulo = (el) => {
+    if (el.dataset.texto === undefined) return;
+    setTimeout(() => { el.textContent = el.dataset.texto; el.removeAttribute('aria-label'); delete el.dataset.texto; }, 260 + el.dataset.texto.length * 32);
+  };
+
   /* ---------- entradas por seção ---------- */
   const entrar = (el) => {
     el.classList.add('is-in');
+    (el.matches('.rotulo') ? [el] : $$('.rotulo', el)).forEach(assentarRotulo);
     if (el.dataset.original !== undefined) {
       // depois de assentar, o título volta a ser texto normal e quebra sozinho ao redimensionar
       const porLinha = 1150 + Number(el.dataset.linhas || 1) * 90;
-      const porPalavra = 100 + Number(el.dataset.palavras || 0) * 70 + 800 + Number(getComputedStyle(el).getPropertyValue('--i') || 0) * 70;
+      const porPalavra = 80 + Math.min(Number(el.dataset.palavras || 0) * 55, 650) + 800 + Number(getComputedStyle(el).getPropertyValue('--i') || 0) * 70;
       setTimeout(() => devolver(el), Math.max(porLinha, porPalavra) + 200);
     }
     if (el.matches('[data-fluxo]')) correrFluxo();
   };
+  let corridas = [];
+  let fluxoLigado = false;
   const correrFluxo = () => {
     const trilho = $('.fluxo__trilho'); const ponto = $('[data-fluxo-ponto]');
     if (!trilho || !ponto || !ponto.animate || calmo) return;
+    corridas.forEach((c) => c.cancel());
     const r = trilho.getBoundingClientRect();
     const horizontal = r.width > r.height;
     const lim = (horizontal ? r.width : r.height) - 2;
@@ -111,7 +134,7 @@
       { transform: fim, opacity: 0, offset: .49 },
       { transform: fim, opacity: 0, offset: 1 },
     ], { ...tempo, easing: 'linear' });
-    const corridas = [a];
+    corridas = [a];
     const onda = ponto.querySelector('.fluxo__onda');
     if (onda) corridas.push(onda.animate([
       { transform: 'scale(1)', opacity: 0, offset: 0 },
@@ -120,11 +143,19 @@
       { transform: 'scale(3.4)', opacity: 0, offset: .44 },
       { transform: 'scale(3.4)', opacity: 0, offset: 1 },
     ], { ...tempo, easing: 'linear' }));
+    if (fluxoLigado) return;
+    fluxoLigado = true;
     new IntersectionObserver((es) => corridas.forEach((c) => (es[0].isIntersecting ? c.play() : c.pause()))).observe(trilho);
+    let larguraFluxo = innerWidth; let esperaFluxo = 0;
+    addEventListener('resize', () => {
+      if (innerWidth === larguraFluxo) return;
+      larguraFluxo = innerWidth; clearTimeout(esperaFluxo); esperaFluxo = setTimeout(correrFluxo, 200);
+    }, { passive: true });
   };
   const alvos = [...$$('[data-revela], [data-abre], [data-partir], .rodape')];
   const iniciarEntradas = () => {
-    if (!calmo) $$('[data-partir]').forEach(partir);
+    if (!calmo) { $$('[data-partir]').forEach(partir); $$('.folha .rotulo').forEach(digitar); }
+    document.documentElement.classList.add('pronto');
     $$('[data-ja]').forEach((el) => requestAnimationFrame(() => requestAnimationFrame(() => entrar(el))));
     if ('IntersectionObserver' in window && !calmo) {
       const io = new IntersectionObserver((es) => es.forEach((e) => {
@@ -186,12 +217,15 @@
   const pôrTema = (t, guardar) => {
     raiz.setAttribute('data-tema', t);
     if (botaoTema) botaoTema.setAttribute('aria-pressed', String(t === 'escuro'));
-    if (corBarra) corBarra.setAttribute('content', t === 'escuro' ? '#060C18' : '#0B172A');
+    if (corBarra) corBarra.setAttribute('content', t === 'escuro' ? '#060C18' : '#FFFFFF');
     if (guardar) { try { sessionStorage.setItem('muve-tema', t); } catch { /* sem armazenamento */ } }
   };
   pôrTema(raiz.getAttribute('data-tema') || 'escuro', false);
   let trocandoTema = false;
-  const trocarTema = () => pôrTema(raiz.getAttribute('data-tema') === 'escuro' ? 'claro' : 'escuro', true);
+  const trocarTema = () => {
+    pôrTema(raiz.getAttribute('data-tema') === 'escuro' ? 'claro' : 'escuro', true);
+    document.dispatchEvent(new Event('muve:tema'));
+  };
   const revelarTema = () => {
     if (calmo || !document.startViewTransition || !botaoTema) { trocandoTema = false; trocarTema(); return; }
     const r = botaoTema.getBoundingClientRect();
@@ -238,8 +272,9 @@
     const pintar = () => {
       pedido = 0;
       const h = innerHeight;
-      visiveis.forEach((el) => {
-        const r = el.getBoundingClientRect(); const b = brilhos.get(el);
+      const caixas = [...visiveis].map((el) => [el, el.getBoundingClientRect()]);
+      caixas.forEach(([el, r]) => {
+        const b = brilhos.get(el);
         if (cursor) {
           const d = Math.hypot(Math.max(r.left - px, 0, px - r.right), Math.max(r.top - py, 0, py - r.bottom));
           pôrLuz(b, px - r.left, py - r.top, Math.max(0, 1 - d / 160));
@@ -303,10 +338,11 @@
       pedidoPilha = 0;
       if (pilhaLeve) return;
       const vh = innerHeight;
+      const topos = pilha.map((sec) => sec.getBoundingClientRect().top);
       pilha.forEach((sec, k) => {
-        const prox = pilha[k + 1];
-        const p = prox ? Math.min(1, Math.max(0, (vh - prox.getBoundingClientRect().top) / vh)) : 0;
-        sec.style.setProperty('--cobre', p.toFixed(3));
+        const p = k + 1 < pilha.length ? Math.min(1, Math.max(0, (vh - topos[k + 1]) / vh)) : 0;
+        const v = p.toFixed(3);
+        if (sec.style.getPropertyValue('--cobre') !== v) sec.style.setProperty('--cobre', v);
       });
     };
     const aoRolarPilha = () => { if (!pedidoPilha) pedidoPilha = requestAnimationFrame(pintarPilha); };
@@ -372,11 +408,12 @@
     const conferir = () => {
       pedido = 0;
       const linha = innerHeight * .58;
+      const caixas = criterios.map((li) => li.getBoundingClientRect());
       let atual = -1;
-      criterios.forEach((li, k) => { if (li.getBoundingClientRect().top < linha) atual = k; });
+      caixas.forEach((r, k) => { if (r.top < linha) atual = k; });
       criterios.forEach((li, k) => {
         li.classList.toggle('is-marcado', k <= atual);
-        li.classList.toggle('is-aqui', k === atual && li.getBoundingClientRect().bottom > innerHeight * .2);
+        li.classList.toggle('is-aqui', k === atual && caixas[k].bottom > innerHeight * .2);
       });
     };
     const aoRolarLista = () => { if (!pedido) pedido = requestAnimationFrame(conferir); };
@@ -387,28 +424,47 @@
   }
 
   /* ---------- as ondas da marca: feixe de linhas que liga as três palavras da subheadline ---------- */
+  // cores do feixe em cada tema: no claro o magenta escurece no miolo para continuar visível sobre o branco
+  const TINTAS = {
+    escuro: { tras: ['203,107,240', .02, .13, .2], meio: ['165,36,212', .1, .6, .85], miolo: ['236,190,255', .04, .3, .5] },
+    claro: { tras: ['165,36,212', .015, .08, .13], meio: ['165,36,212', .06, .42, .64], miolo: ['112,18,150', .03, .2, .34] },
+  };
+  const proximaSecao = (sec) => {
+    let n = sec && sec.nextElementSibling;
+    while (n && n.tagName !== 'SECTION') n = n.nextElementSibling;
+    return n;
+  };
   $$('[data-ondas]').forEach((cv) => {
     const g = cv.getContext('2d');
     if (!g) return;
     const fundo = cv.closest('[data-hero-fundo]');
     const elos = fundo ? $$('[data-elo]', fundo) : [];
     const claro = cv.dataset.ondas === 'claro';
+    // com as seções empilhadas, a seção de baixo continua "na tela" mesmo coberta pela seguinte:
+    // o feixe só corre enquanto a próxima seção não tomou a tela inteira
+    const prox = proximaSecao(cv.closest('section'));
+    const coberto = () => Boolean(prox) && prox.getBoundingClientRect().top <= 0;
     // a camada acompanha de leve o ponteiro: o feixe parece estar atrás do texto
     const seguir = Boolean(fundo) && !calmo && matchMedia('(hover: hover) and (pointer: fine)').matches;
     let alvoX = 0; let alvoY = 0; let posX = 0; let posY = 0;
     if (seguir) {
+      fundo.style.willChange = 'transform';
       addEventListener('pointermove', (e) => {
         alvoX = (e.clientX / innerWidth - .5) * -18;
         alvoY = (e.clientY / innerHeight - .5) * -12;
       }, { passive: true });
     }
-    let w = 0; let h = 0; let vis = true; let raf = 0; let ultimo = 0; let t = 1.2; let estreito = false;
+    // o desenho roda a 30 quadros (o feixe é lento e isso basta); o deslocamento do ponteiro, a cada quadro
+    const PASSO = 1000 / 30 - 1;
+    let w = 0; let h = 0; let vis = true; let raf = 0; let ultimo = 0; let ultimoDesenho = 0; let t = 1.2; let estreito = false;
     const medir = () => {
       const d = Math.min(devicePixelRatio || 1, 1.5);
       const r = cv.getBoundingClientRect();
+      if (Math.round(r.width) === Math.round(w) && Math.round(r.height) === Math.round(h)) return false;
       w = r.width; h = r.height; estreito = w < 1000;
       cv.width = Math.round(w * d); cv.height = Math.round(h * d);
       g.setTransform(d, 0, 0, d, 0, 0);
+      return true;
     };
     const linha = (n, f, fase = 0, abre = 1) => {
       const base = h * (estreito ? .95 : .78);
@@ -432,7 +488,7 @@
         g.stroke();
       }
     };
-    const degrade = (cor, a1, a2, a3) => {
+    const degrade = ([cor, a1, a2, a3]) => {
       const d = g.createLinearGradient(0, 0, w, 0);
       d.addColorStop(0, `rgba(${cor},0)`); d.addColorStop(.4, `rgba(${cor},${a1})`); d.addColorStop(.78, `rgba(${cor},${a2})`); d.addColorStop(1, `rgba(${cor},${a3})`);
       return d;
@@ -440,37 +496,50 @@
     const desenhar = () => {
       g.clearRect(0, 0, w, h);
       if (claro) {
-        feixe(estreito ? 12 : 26, degrade('255,255,255', .03, .16, .24), 1, 0, 1);
+        feixe(estreito ? 12 : 26, degrade(['255,255,255', .03, .16, .24]), 1, 0, 1);
         return;
       }
-      if (!estreito) feixe(30, degrade('203,107,240', .02, .13, .2), 1, 1.1, 1.5); // camada de trás, mais aberta
-      feixe(estreito ? 20 : 56, degrade('165,36,212', .1, .6, .85), estreito ? 1 : .9, 0, 1);
-      if (!estreito) feixe(9, degrade('236,190,255', .04, .3, .5), 1, 0, .34); // miolo claro, na frente
+      const tinta = TINTAS[document.documentElement.getAttribute('data-tema') === 'claro' ? 'claro' : 'escuro'];
+      if (!estreito) feixe(30, degrade(tinta.tras), 1, 1.1, 1.5); // camada de trás, mais aberta
+      feixe(estreito ? 20 : 56, degrade(tinta.meio), estreito ? 1 : .9, 0, 1);
+      if (!estreito) feixe(9, degrade(tinta.miolo), 1, 0, .34); // miolo, na frente
       elos.forEach((e) => {
         const n = Number(e.dataset.elo);
         e.style.transform = `translate(calc(${(n * w).toFixed(1)}px - 50%), ${linha(n, .5).toFixed(1)}px)`;
       });
     };
+    const ativo = () => vis && !document.hidden && !coberto();
     const quadro = (agora) => {
       raf = 0;
-      if (!vis || document.hidden) return;
-      if (agora - ultimo > 40) {
+      if (!ativo()) return;
+      // durante a troca de tema a tela fica parada: o navegador compara duas fotos, e um feixe
+      // andando entre elas era o "tremor" do hero
+      const trocando = document.documentElement.classList.contains('is-trocando');
+      if (!trocando) {
         if (seguir) {
           const k = Math.min(1, (agora - ultimo) * .004);
           posX += (alvoX - posX) * k; posY += (alvoY - posY) * k;
-          fundo.style.transform = `translate3d(${posX.toFixed(1)}px, ${posY.toFixed(1)}px, 0)`;
+          fundo.style.transform = `translate3d(${posX.toFixed(2)}px, ${posY.toFixed(2)}px, 0)`;
         }
-        t += (agora - ultimo) * .00016; ultimo = agora; desenhar();
-      }
+        if (agora - ultimoDesenho >= PASSO) { t += (agora - ultimoDesenho) * .00016; ultimoDesenho = agora; desenhar(); }
+      } else ultimoDesenho = agora;
+      ultimo = agora;
       raf = requestAnimationFrame(quadro);
     };
-    const ligar = () => { if (!calmo && !raf && vis && !document.hidden) { ultimo = performance.now(); raf = requestAnimationFrame(quadro); } };
+    const ligar = () => {
+      if (calmo || raf || !ativo()) return;
+      ultimo = ultimoDesenho = performance.now();
+      raf = requestAnimationFrame(quadro);
+    };
     medir(); desenhar();
-    addEventListener('resize', () => { medir(); desenhar(); }, { passive: true });
+    if ('ResizeObserver' in window) new ResizeObserver(() => { if (medir()) desenhar(); }).observe(cv);
+    else addEventListener('resize', () => { if (medir()) desenhar(); }, { passive: true });
     new IntersectionObserver((es) => { vis = es[0].isIntersecting; ligar(); }).observe(cv);
     document.addEventListener('visibilitychange', ligar);
+    if (prox) addEventListener('scroll', ligar, { passive: true });
+    // o tema novo precisa estar no feixe já na foto da transição
+    document.addEventListener('muve:tema', desenhar);
   });
-
   /* ---------- formulário ---------- */
   const form = $('[data-form]');
   if (!form) return;
@@ -628,6 +697,22 @@
   const contaPasso = $('[data-passo-conta]', form);
   const titulos = blocos.map((b) => (b.querySelector(':scope > legend') || {}).textContent || '');
   const painel = $('.painel');
+  // a etapa nova tem outra altura: o painel desliza até ela, em vez de saltar
+  const suavizarAltura = (mudar) => {
+    if (calmo || !painel.animate) { mudar(); return; }
+    const antes = painel.offsetHeight;
+    mudar();
+    const depois = painel.offsetHeight;
+    if (Math.abs(depois - antes) < 2) return;
+    painel.animate([{ height: `${antes}px`, overflow: 'hidden' }, { height: `${depois}px`, overflow: 'hidden' }], { duration: 420, easing: 'cubic-bezier(.23, 1, .32, 1)' });
+  };
+  const tremer = (el) => {
+    if (calmo || !el) return;
+    el.classList.remove('treme');
+    void el.offsetWidth;
+    el.classList.add('treme');
+    el.addEventListener('animationend', () => el.classList.remove('treme'), { once: true });
+  };
   const irPara = (n, comFoco) => {
     passo = n;
     blocos.forEach((b) => b.classList.toggle('is-ativo', Number(b.dataset.passo) === n));
@@ -638,7 +723,10 @@
       l.classList.toggle('is-atual', i === n - 1);
       l.classList.toggle('is-feito', i < n - 1);
     });
-    if (tituloPasso) tituloPasso.textContent = titulos[n - 1];
+    if (tituloPasso) {
+      tituloPasso.textContent = titulos[n - 1];
+      if (comFoco) { tituloPasso.classList.remove('troca'); void tituloPasso.offsetWidth; tituloPasso.classList.add('troca'); }
+    }
     if (contaPasso) contaPasso.textContent = `${n} de 3`;
     textoPasso.textContent = `Etapa ${n} de 3: ${titulos[n - 1]}. Todos os campos são obrigatórios.`;
     if (comFoco) {
@@ -651,12 +739,12 @@
   irPara(1, false);
   avancar.addEventListener('click', () => {
     const ruim = validar(PASSOS[passo]);
-    if (ruim) { focoDe(ruim).focus(); return; }
+    if (ruim) { focoDe(ruim).focus(); tremer(caixaDe(ruim)); return; }
     evento('form_step', { etapa: passo + 1 });
     form.dataset.sentido = 'vai';
-    irPara(passo + 1, true);
+    suavizarAltura(() => irPara(passo + 1, true));
   });
-  voltar.addEventListener('click', () => { form.dataset.sentido = 'volta'; irPara(passo - 1, true); });
+  voltar.addEventListener('click', () => { form.dataset.sentido = 'volta'; suavizarAltura(() => irPara(passo - 1, true)); });
   form.addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && e.target.tagName === 'INPUT' && passo < 3) { e.preventDefault(); avancar.click(); }
   });
@@ -676,8 +764,7 @@
   let enviando = false;
 
   const mostrarSucesso = () => {
-    form.hidden = true;
-    sucesso.hidden = false;
+    suavizarAltura(() => { form.hidden = true; sucesso.hidden = false; });
     sucesso.focus({ preventScroll: true });
     const r = painel.getBoundingClientRect();
     if (r.top < 70) painel.scrollIntoView({ block: 'start', behavior: calmo ? 'auto' : 'smooth' });
@@ -692,7 +779,7 @@
     // revalida tudo; volta para a etapa do primeiro erro
     for (const n of [1, 2, 3]) {
       const ruim = validar(PASSOS[n]);
-      if (ruim) { irPara(n, false); focoDe(ruim).focus(); return; }
+      if (ruim) { irPara(n, false); focoDe(ruim).focus(); tremer(caixaDe(ruim)); return; }
     }
     // robô: finge que deu certo e não envia
     if (c('site').value || Date.now() - inicioEm < 3000) { mostrarSucesso(); return; }
