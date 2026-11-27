@@ -1042,7 +1042,7 @@ html.is-trocando *, html.is-trocando *::before, html.is-trocando *::after { tran
 .sombra-pilha { position: absolute; inset: 0; z-index: 60; pointer-events: none; border-radius: inherit; background: #000; opacity: calc(var(--cobre, 0) * .6); }
 .marco-secao { display: block; height: 0; }
 /* no claro a seção coberta só esmaece um pouco: o preto a 60% deixava o branco cinza-chumbo */
-:root[data-tema="claro"] .sombra-pilha { background: var(--azul); opacity: calc(var(--cobre, 0) * .16); }
+:root[data-tema="claro"] .sombra-pilha { background: var(--azul); opacity: calc(var(--cobre, 0) * .08); }
 /* versão leve (celular e toque): só o sticky nativo; nada encolhe nem escurece a cada quadro */
 .empilhado--leve main > section { transform: none; }
 @media (max-width: 719.98px) { .empilhado main > section:not(:first-of-type) { border-radius: 28px 28px 0 0; box-shadow: 0 -1px 0 rgba(255, 255, 255, .09), 0 -24px 48px -16px rgba(0, 0, 0, .85); } }
@@ -1069,3 +1069,45 @@ html.is-trocando *, html.is-trocando *::before, html.is-trocando *::after { tran
   .js .fundador__foto { transition-duration: 800ms; }
   .js .criterios li { transition-delay: calc(var(--n) * 50ms + 100ms); }
 }
+
+/* ============================================================
+   TEMA CLARO: os blocos de destaque também ficam brancos
+   (cartões 02 e 04, linha dos indicadores, painel PULSE, frase do fundador e bloco do formulário).
+   Continuam com a luz que "liga" de baixo na entrada e com o respiro, agora num magenta bem leve.
+   ============================================================ */
+:root[data-tema="claro"] :is(.card:nth-child(2), .card:nth-child(4), .fluxo-area, .fundador__frase, .final__grade, .metodo__topo) {
+  --c-aro: 165, 36, 212;
+  color: var(--tinta);
+  background:
+    radial-gradient(120% 60% at 50% 122%, rgba(165, 36, 212, calc(.075 * var(--acende, 1))), transparent 64%),
+    radial-gradient(50% 45% at 96% -10%, rgba(30, 138, 130, calc(.05 * var(--acende, 1))), transparent 70%),
+    var(--sup);
+  box-shadow: var(--cartao), inset 0 -1.5px 0 rgba(165, 36, 212, calc(.22 * var(--acende, 1)));
+}
+:root[data-tema="claro"] :is(.card:nth-child(2), .card:nth-child(4), .fluxo-area, .fundador__frase, .final__grade, .metodo__topo)::after {
+  box-shadow: inset 0 -2px 0 rgba(165, 36, 212, .3), inset 0 -40px 60px -40px rgba(165, 36, 212, .14);
+}
+@media (hover: hover) {
+  :root[data-tema="claro"] :is(.card:nth-child(2), .card:nth-child(4)):hover { box-shadow: inset 0 0 0 1px var(--linha), 0 2px 4px rgba(11, 23, 42, .05), 0 24px 44px -22px rgba(11, 23, 42, .26), inset 0 -1.5px 0 rgba(165, 36, 212, .22); }
+}
+/* textos que eram claros sobre o azul e o magenta */
+:root[data-tema="claro"] :is(.card:nth-child(2), .card:nth-child(4)) h3 { color: var(--tinta); }
+:root[data-tema="claro"] :is(.card:nth-child(2), .card:nth-child(4)) p { color: var(--texto); }
+:root[data-tema="claro"] :is(.card:nth-child(2), .card:nth-child(4)) .card__num { background: rgba(165, 36, 212, .08); color: var(--acento-txt); }
+:root[data-tema="claro"] .metodo__topo .rotulo { color: var(--acento-txt); }
+:root[data-tema="claro"] .metodo__topo .tom { color: var(--tom-claro); }
+:root[data-tema="claro"] .metodo__nome { color: var(--tinta); }
+:root[data-tema="claro"] .metodo__nome span:last-child b { color: var(--magenta); }
+:root[data-tema="claro"] .metodo__texto .texto-grande, :root[data-tema="claro"] .final__esq .texto-grande { color: var(--texto); }
+:root[data-tema="claro"] .fundador__frase p + p { color: var(--texto); }
+/* linha dos indicadores: pontos brancos de aro teal, setas e legendas em cinza, Receita no teal da marca */
+:root[data-tema="claro"] .no::before { background: var(--sup); box-shadow: inset 0 0 0 2px var(--teal), 0 2px 6px rgba(11, 23, 42, .12); }
+:root[data-tema="claro"] .no--fim::before { background: var(--teal); box-shadow: 0 0 0 4px rgba(30, 138, 130, .14), 0 0 14px rgba(30, 138, 130, .3); }
+:root[data-tema="claro"] .no--fim h3 { color: var(--teal); }
+:root[data-tema="claro"] .no p { color: var(--suave); }
+:root[data-tema="claro"] .no:not(:last-child)::after { border-color: var(--divisa-forte); }
+:root[data-tema="claro"] .fluxo__trilho::before { background: linear-gradient(180deg, var(--teal), var(--magenta)); box-shadow: 0 0 8px rgba(165, 36, 212, .25); opacity: .8; }
+@media (min-width: 1000px) { :root[data-tema="claro"] .fluxo__trilho::before { background: linear-gradient(90deg, var(--teal), var(--magenta) 55%, var(--teal)); } }
+:root[data-tema="claro"] .fluxo-area::before { opacity: .12; }
+/* o formulário, branco dentro do bloco branco, ganha a borda dos cartões */
+:root[data-tema="claro"] .painel { box-shadow: var(--cartao), 0 20px 40px -28px rgba(11, 23, 42, .25); }

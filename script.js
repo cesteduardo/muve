@@ -495,11 +495,13 @@
     };
     const desenhar = () => {
       g.clearRect(0, 0, w, h);
+      const temaClaro = document.documentElement.getAttribute('data-tema') === 'claro';
       if (claro) {
-        feixe(estreito ? 12 : 26, degrade(['255,255,255', .03, .16, .24]), 1, 0, 1);
+        // painel PULSE: fios brancos sobre o magenta no escuro; no claro o painel é branco e os fios ficam magenta
+        feixe(estreito ? 12 : 26, degrade(temaClaro ? ['165,36,212', .02, .12, .2] : ['255,255,255', .03, .16, .24]), 1, 0, 1);
         return;
       }
-      const tinta = TINTAS[document.documentElement.getAttribute('data-tema') === 'claro' ? 'claro' : 'escuro'];
+      const tinta = TINTAS[temaClaro ? 'claro' : 'escuro'];
       if (!estreito) feixe(30, degrade(tinta.tras), 1, 1.1, 1.5); // camada de trás, mais aberta
       feixe(estreito ? 20 : 56, degrade(tinta.meio), estreito ? 1 : .9, 0, 1);
       if (!estreito) feixe(9, degrade(tinta.miolo), 1, 0, .34); // miolo, na frente
