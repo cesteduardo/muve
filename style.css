@@ -498,7 +498,7 @@ h2 > .tom { display: block; } /* só o span original; na animação cada palavra
 .rodape__base { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-top: clamp(30px, 3.6vw, 48px); padding-top: 18px; font-size: 13px; line-height: 1.5; color: var(--suave); }
 .rodape__base::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 1px; background: var(--divisa); transform-origin: left; }
 .rodape__direitos { flex: 1 1 100%; overflow-wrap: anywhere; }
-.rodape__direitos > span:not([hidden]) + span:not([hidden])::before { content: " · "; }
+.rodape__direitos > span:not([hidden]) ~ span:not([hidden])::before { content: " · "; }
 .rodape__legal { display: flex; flex-wrap: wrap; gap: 4px 18px; }
 .rodape__legal a { color: inherit; }
 .rodape__cookies { padding: 0; border: 0; background: none; font-size: inherit; color: inherit; cursor: pointer; transition: color 180ms ease; }
